@@ -1,0 +1,26 @@
+# Home Assistant MCP – allowlist configuration
+#
+# List every entity ID and service the MCP server is permitted to access.
+# Any request for an entity or service not listed here is rejected with an
+# error before it reaches Home Assistant.
+#
+# Copy this file to allowlist.yaml (or the path set in HA_ALLOWLIST) and
+# edit it to match your Home Assistant setup.
+
+entities:
+  - light.living_room
+  - light.kitchen
+  - switch.kitchen_fan
+  - climate.bedroom
+  - sensor.outdoor_temperature
+  - binary_sensor.front_door
+
+services:
+  - light.turn_on
+  - light.turn_off
+  - light.toggle
+  - switch.turn_on
+  - switch.turn_off
+  - switch.toggle
+  - climate.set_temperature
+  - climate.set_hvac_mode

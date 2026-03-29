@@ -1,0 +1,112 @@
+"""FastMCP server exposing Home Assistant tools with allowlist enforcement."""
+
+from __future__ import annotations
+
+import json
+import os
+
+from fastmcp import FastMCP
+
+from .allowlist import AllowList, NotAllowedError, check_entity, check_service, load_allowlist
+from .ha_client import HAClient, HAError
+
+mcp = FastMCP("ha-mcp")
+
+_client: HAClient | None = None
+_allowlist: AllowList | None = None
+
+
+def _get_client() -> HAClient:
+    """Return the shared HAClient, creating it from environment variables on first call."""
+    global _client
+    if _client is None:
+        url = os.environ.get("HA_URL")
+        token = os.environ.get("HA_TOKEN")
+        if not url:
+            raise RuntimeError("HA_URL environment variable is not set.")
+        if not token:
+            raise RuntimeError("HA_TOKEN environment variable is not set.")
+        _client = HAClient(base_url=url, token=token)
+    return _client
+
+
+def _get_allowlist() -> AllowList:
+    """Return the shared AllowList, loading it from the config file on first call."""
+    global _allowlist
+    if _allowlist is None:
+        path = os.environ.get("HA_ALLOWLIST", "./allowlist.yaml")
+        _allowlist = load_allowlist(path)
+    return _allowlist
+
+
+@mcp.tool()
+async def get_entity_state(entity_id: str) -> str:
+    """Return the current state of a Home Assistant entity as a JSON string.
+
+    *entity_id* must appear in the allowlist (e.g. ``light.living_room``).
+    Returns an error string instead of raising on failure.
+    """
+    try:
+        check_entity(_get_allowlist(), entity_id)
+        state = await _get_client().get_state(entity_id)
+        return json.dumps(state)
+    except NotAllowedError as exc:
+        return json.dumps({"error": "not_allowed", "detail": str(exc)})
+    except HAError as exc:
+        return json.dumps({"error": "ha_error", "detail": str(exc)})
+    except Exception as exc:
+        return json.dumps({"error": "internal_error", "detail": str(exc)})
+
+
+@mcp.tool()
+async def call_ha_service(domain: str, service: str, service_data: str = "{}") -> str:
+    """Call a Home Assistant service and return the response as a JSON string.
+
+    *domain* and *service* together must form an entry on the allowlist
+    (e.g. domain ``light``, service ``turn_on`` → allowlist entry ``light.turn_on``).
+
+    *service_data* is a JSON-encoded object whose keys are passed to the service
+    (e.g. ``{"entity_id": "light.living_room", "brightness": 128}``).
+
+    Returns an error string instead of raising on failure.
+    """
+    try:
+        check_service(_get_allowlist(), domain, service)
+        data: dict = json.loads(service_data)
+        result = await _get_client().call_service(domain, service, data)
+        return json.dumps(result)
+    except json.JSONDecodeError as exc:
+        return json.dumps({"error": "invalid_service_data", "detail": str(exc)})
+    except NotAllowedError as exc:
+        return json.dumps({"error": "not_allowed", "detail": str(exc)})
+    except HAError as exc:
+        return json.dumps({"error": "ha_error", "detail": str(exc)})
+    except Exception as exc:
+        return json.dumps({"error": "internal_error", "detail": str(exc)})
+
+
+@mcp.tool()
+async def list_allowed_entities() -> str:
+    """Return a JSON array of every entity ID currently on the allowlist."""
+    try:
+        return json.dumps(_get_allowlist().entities)
+    except Exception as exc:
+        return json.dumps({"error": "internal_error", "detail": str(exc)})
+
+
+@mcp.tool()
+async def list_allowed_services() -> str:
+    """Return a JSON array of every service identifier currently on the allowlist."""
+    try:
+        return json.dumps(_get_allowlist().services)
+    except Exception as exc:
+        return json.dumps({"error": "internal_error", "detail": str(exc)})
+
+
+def main() -> None:
+    """Start the MCP server (blocking)."""
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()

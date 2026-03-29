@@ -1,0 +1,77 @@
+"""Home Assistant REST API client."""
+
+from __future__ import annotations
+
+import httpx
+
+
+class HAError(Exception):
+    """Signals a failed Home Assistant API call."""
+
+    def __init__(self, status_code: int, message: str) -> None:
+        self.status_code = status_code
+        super().__init__(f"Home Assistant returned {status_code}: {message}")
+
+
+class HAClient:
+    """Communicates with the Home Assistant REST API.
+
+    Uses long-lived access token authentication.
+    """
+
+    def __init__(self, base_url: str, token: str) -> None:
+        """Create a client pointed at *base_url* and authenticated with *token*."""
+        self._base_url = base_url.rstrip("/")
+        self._headers = {
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        }
+
+    def _raise_for_status(self, response: httpx.Response) -> None:
+        """Raise HAError for any non-2xx response with a sanitized message."""
+        if response.is_success:
+            return
+        phrases: dict[int, str] = {
+            400: "bad request",
+            401: "unauthorized – check your token",
+            403: "forbidden",
+            404: "entity or service not found",
+            405: "method not allowed",
+            500: "internal Home Assistant error",
+        }
+        phrase = phrases.get(response.status_code, "unexpected error")
+        raise HAError(response.status_code, phrase)
+
+    async def get_state(self, entity_id: str) -> dict:
+        """Return the current state object for *entity_id*.
+
+        Raises HAError on any non-2xx response.
+        """
+        url = f"{self._base_url}/api/states/{entity_id}"
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, headers=self._headers)
+        self._raise_for_status(response)
+        return response.json()
+
+    async def call_service(self, domain: str, service: str, data: dict) -> dict:
+        """Call a Home Assistant service and return the response payload.
+
+        Posts *data* to /api/services/{domain}/{service}.
+        Raises HAError on any non-2xx response.
+        """
+        url = f"{self._base_url}/api/services/{domain}/{service}"
+        async with httpx.AsyncClient() as client:
+            response = await client.post(url, headers=self._headers, json=data)
+        self._raise_for_status(response)
+        return response.json()
+
+    async def get_all_states(self) -> list[dict]:
+        """Return state objects for every entity in Home Assistant.
+
+        Raises HAError on any non-2xx response.
+        """
+        url = f"{self._base_url}/api/states"
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, headers=self._headers)
+        self._raise_for_status(response)
+        return response.json()
