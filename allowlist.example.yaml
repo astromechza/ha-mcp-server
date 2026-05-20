@@ -6,6 +6,13 @@
 #
 # Copy this file to allowlist.yaml (or the path set in HA_ALLOWLIST) and
 # edit it to match your Home Assistant setup.
+#
+# fnmatch-style wildcards are supported: * matches any sequence of characters,
+# ? matches a single character. Wildcards work in both entities and services.
+# Examples:
+#   light.*          – all light entities
+#   light.bedroom*   – all entities starting with "light.bedroom"
+#   switch.*         – all switches
 
 entities:
   - light.living_room
@@ -14,6 +21,9 @@ entities:
   - climate.bedroom
   - sensor.outdoor_temperature
   - binary_sensor.front_door
+  # Wildcard examples (uncomment to use):
+  # - light.*
+  # - sensor.temperature_*
 
 services:
   - light.turn_on
@@ -24,3 +34,6 @@ services:
   - switch.toggle
   - climate.set_temperature
   - climate.set_hvac_mode
+  # Wildcard examples (uncomment to use):
+  # - light.*
+  # - switch.*

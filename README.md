@@ -2,6 +2,8 @@
 
 A [FastMCP](https://github.com/jlowin/fastmcp) server that exposes Home Assistant entities and services to AI assistants via the Model Context Protocol (MCP).
 
+> **Alternative to the official integration:** Home Assistant ships a built-in [MCP Server integration](https://www.home-assistant.io/integrations/mcp_server/) that exposes all entities and services. This project is an intentional alternative for users who want an **external, allowlist-gated** server — useful when you want strict control over what an AI assistant can see and do, or when running the MCP server outside the Home Assistant process.
+
 An **allowlist** gates every operation — the server rejects any entity or service not explicitly listed in the config file before the request reaches Home Assistant.
 
 ## Tools
@@ -92,6 +94,21 @@ services:
 ```
 
 Service identifiers use the format `{domain}.{service}`.
+
+### Wildcards
+
+`fnmatch`-style wildcards are supported in both `entities` and `services`. `*` matches any sequence of characters; `?` matches a single character.
+
+```yaml
+entities:
+  - light.*          # all light entities
+  - sensor.temp_*    # entities starting with "sensor.temp_"
+
+services:
+  - light.*          # all light services
+```
+
+Exact entries and wildcard patterns can be mixed in the same list.
 
 ## Security notes
 
