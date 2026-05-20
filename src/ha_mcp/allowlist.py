@@ -19,12 +19,6 @@ class AllowList:
     entities: list[str] = field(default_factory=list)
     services: list[str] = field(default_factory=list)
 
-    def _entity_set(self) -> frozenset[str]:
-        return frozenset(self.entities)
-
-    def _service_set(self) -> frozenset[str]:
-        return frozenset(self.services)
-
 
 def load_allowlist(path: str) -> AllowList:
     """Read and parse the YAML allowlist at *path*.
@@ -62,8 +56,6 @@ def load_allowlist(path: str) -> AllowList:
 
 def check_entity(allowlist: AllowList, entity_id: str) -> None:
     """Raise NotAllowedError if *entity_id* is not on the allowlist."""
-    if entity_id in allowlist._entity_set():
-        return
     if any(fnmatch.fnmatch(entity_id, pattern) for pattern in allowlist.entities):
         return
     raise NotAllowedError(
@@ -75,8 +67,6 @@ def check_entity(allowlist: AllowList, entity_id: str) -> None:
 def check_service(allowlist: AllowList, domain: str, service: str) -> None:
     """Raise NotAllowedError if ``{domain}.{service}`` is not on the allowlist."""
     key = f"{domain}.{service}"
-    if key in allowlist._service_set():
-        return
     if any(fnmatch.fnmatch(key, pattern) for pattern in allowlist.services):
         return
     raise NotAllowedError(
