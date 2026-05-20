@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 from dataclasses import dataclass, field
 
 import yaml
@@ -61,18 +62,24 @@ def load_allowlist(path: str) -> AllowList:
 
 def check_entity(allowlist: AllowList, entity_id: str) -> None:
     """Raise NotAllowedError if *entity_id* is not on the allowlist."""
-    if entity_id not in allowlist._entity_set():
-        raise NotAllowedError(
-            f"Entity {entity_id!r} is not on the allowlist. "
-            "Add it to the allowlist config to permit access."
-        )
+    if entity_id in allowlist._entity_set():
+        return
+    if any(fnmatch.fnmatch(entity_id, pattern) for pattern in allowlist.entities):
+        return
+    raise NotAllowedError(
+        f"Entity {entity_id!r} is not on the allowlist. "
+        "Add it to the allowlist config to permit access."
+    )
 
 
 def check_service(allowlist: AllowList, domain: str, service: str) -> None:
     """Raise NotAllowedError if ``{domain}.{service}`` is not on the allowlist."""
     key = f"{domain}.{service}"
-    if key not in allowlist._service_set():
-        raise NotAllowedError(
-            f"Service {key!r} is not on the allowlist. "
-            "Add it to the allowlist config to permit access."
-        )
+    if key in allowlist._service_set():
+        return
+    if any(fnmatch.fnmatch(key, pattern) for pattern in allowlist.services):
+        return
+    raise NotAllowedError(
+        f"Service {key!r} is not on the allowlist. "
+        "Add it to the allowlist config to permit access."
+    )
