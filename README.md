@@ -4,7 +4,7 @@ A [FastMCP](https://github.com/jlowin/fastmcp) server that exposes Home Assistan
 
 > **Alternative to the official integration:** Home Assistant ships a built-in [MCP Server integration](https://www.home-assistant.io/integrations/mcp_server/) that exposes all entities and services. This project is an intentional alternative for users who want an **external, allowlist-gated** server — useful when you want strict control over what an AI assistant can see and do, or when running the MCP server outside the Home Assistant process.
 
-An **allowlist** gates every operation — the server rejects any entity or service not explicitly listed in the config file before the request reaches Home Assistant.
+An **allowlist** gates every operation — the server rejects any entity or service not permitted by the config file before the request reaches Home Assistant.
 
 ## Tools
 
