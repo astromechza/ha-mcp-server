@@ -7,7 +7,7 @@ import os
 
 from fastmcp import FastMCP
 
-from .allowlist import AllowList, NotAllowedError, check_entity, check_service, load_allowlist
+from .allowlist import AllowList, NotAllowedError, check_entity_readable, check_service, load_allowlist
 from .ha_client import HAClient, HAError
 
 mcp = FastMCP("ha-mcp")
@@ -47,7 +47,7 @@ async def get_entity_state(entity_id: str) -> str:
     Returns an error string instead of raising on failure.
     """
     try:
-        check_entity(_get_allowlist(), entity_id)
+        check_entity_readable(_get_allowlist(), entity_id)
         state = await _get_client().get_state(entity_id)
         return json.dumps(state)
     except NotAllowedError as exc:
@@ -89,7 +89,8 @@ async def call_ha_service(domain: str, service: str, service_data: str = "{}") -
 async def list_allowed_entities() -> str:
     """Return a JSON array of every entity ID currently on the allowlist."""
     try:
-        return json.dumps(_get_allowlist().entities)
+        al = _get_allowlist()
+        return json.dumps(al.read_entities + al.read_write_entities)
     except Exception as exc:
         return json.dumps({"error": "internal_error", "detail": str(exc)})
 
