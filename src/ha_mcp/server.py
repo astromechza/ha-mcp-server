@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 
 from fastmcp import FastMCP
 
@@ -21,6 +22,8 @@ mcp = FastMCP("ha-mcp")
 
 _client: HAClient | None = None
 _allowlist: AllowList | None = None
+_allowlist_loaded_at: float = 0.0
+_ALLOWLIST_TTL: float = 60.0
 
 
 def _get_client() -> HAClient:
@@ -38,11 +41,12 @@ def _get_client() -> HAClient:
 
 
 def _get_allowlist() -> AllowList:
-    """Return the shared AllowList, loading it from the config file on first call."""
-    global _allowlist
-    if _allowlist is None:
+    """Return the shared AllowList, reloading from disk if older than _ALLOWLIST_TTL seconds."""
+    global _allowlist, _allowlist_loaded_at
+    if _allowlist is None or (time.monotonic() - _allowlist_loaded_at) > _ALLOWLIST_TTL:
         path = os.environ.get("HA_ALLOWLIST", "./allowlist.yaml")
         _allowlist = load_allowlist(path)
+        _allowlist_loaded_at = time.monotonic()
     return _allowlist
 
 

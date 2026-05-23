@@ -53,15 +53,17 @@ class HAClient:
         self._raise_for_status(response)
         return response.json()
 
-    async def call_service(self, domain: str, service: str, data: dict) -> dict:
+    async def call_service(self, domain: str, service: str, data: dict) -> object:
         """Call a Home Assistant service and return the response payload.
 
-        Posts *data* to /api/services/{domain}/{service}.
+        Posts *data* to /api/services/{domain}/{service}?return_response=true.
+        The ``return_response`` param is always sent so response-capable services
+        (e.g. ``weather.get_forecasts``) return their data instead of a 400.
         Raises HAError on any non-2xx response.
         """
         url = f"{self._base_url}/api/services/{domain}/{service}"
         async with httpx.AsyncClient() as client:
-            response = await client.post(url, headers=self._headers, json=data)
+            response = await client.post(url, headers=self._headers, json=data, params={"return_response": "true"})
         self._raise_for_status(response)
         return response.json()
 

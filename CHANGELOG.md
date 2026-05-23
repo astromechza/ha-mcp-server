@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.3] - 2026-05-23
+
+### Fixed
+
+- `call_ha_service` now passes `?return_response=true` to HA — response-capable services like `weather.get_forecasts` no longer return 400
+
+## [0.3.2] - 2026-05-23
+
+### Changed
+
+- Allowlist reloads from disk automatically every 60 seconds — no restart needed after editing the config file
+
 ## [0.3.1] - 2026-05-23
 
 ### Added
