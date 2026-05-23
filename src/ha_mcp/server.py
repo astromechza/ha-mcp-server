@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 
 from fastmcp import FastMCP
@@ -70,12 +71,16 @@ async def get_entity_state(entity_id: str) -> str:
 
 
 @mcp.tool()
-async def call_ha_service(domain: str, service: str, service_data: str = "{}") -> str:
+async def call_ha_service(domain: str, service: str, service_data: str = "{}", return_response: bool = False) -> str:
     """Call a Home Assistant service and return the response as a JSON string.
 
     *domain* and *service* together must form an entry on the allowlist.
     If *service_data* contains an ``entity_id`` key (string or list), each
     entity must appear under ``entities.read_write`` in the allowlist.
+
+    Set *return_response* to True only for services that return data (e.g.
+    ``weather.get_forecasts``). Home Assistant returns 400 if this is True
+    for services that do not support responses (e.g. ``light.turn_off``).
 
     Returns an error string instead of raising on failure.
     """
@@ -89,7 +94,7 @@ async def call_ha_service(domain: str, service: str, service_data: str = "{}") -
             )
             for target in targets:
                 check_entity_writable(_get_allowlist(), target)
-        result = await _get_client().call_service(domain, service, data)
+        result = await _get_client().call_service(domain, service, data, return_response=return_response)
         return json.dumps(result)
     except json.JSONDecodeError as exc:
         return json.dumps({"error": "invalid_service_data", "detail": str(exc)})
@@ -172,6 +177,71 @@ async def list_ha_services(domain: str = "") -> str:
                 except NotAllowedError:
                     pass
         return json.dumps(result)
+    except HAError as exc:
+        return json.dumps({"error": "ha_error", "detail": str(exc)})
+    except Exception as exc:
+        return json.dumps({"error": "internal_error", "detail": str(exc)})
+
+
+@mcp.tool()
+async def list_ha_areas() -> str:
+    """Return all Home Assistant areas as a JSON array of {area_id, name, floor_id, floor_name} objects.
+
+    Uses the HA Jinja2 template endpoint to enumerate the area registry.
+    No allowlist filtering is applied — all configured areas are returned.
+    floor_id and floor_name are null for areas not assigned to a floor.
+    Note: area names reflect the physical layout of the home and are returned
+    in full regardless of entity allowlist settings.
+    """
+    try:
+        # HA Jinja2 sandbox doesn't support dict literals inside {{ }} comprehensions.
+        # Use namespace + for loop — the idiomatic HA pattern for building lists.
+        template = (
+            "{% set ns = namespace(items=[]) %}"
+            "{% for a in areas() %}"
+            "{% set fid = namespace(val=none) %}"
+            "{% for f in floors() %}{% if a in floor_areas(f) %}{% set fid.val = f %}{% endif %}{% endfor %}"
+            "{% set ns.items = ns.items + [{'area_id': a, 'name': area_name(a), 'floor_id': fid.val, 'floor_name': floor_name(fid.val) if fid.val else none}] %}"
+            "{% endfor %}"
+            "{{ ns.items | tojson }}"
+        )
+        text = await _get_client()._render_template(template)
+        return text
+    except HAError as exc:
+        return json.dumps({"error": "ha_error", "detail": str(exc)})
+    except Exception as exc:
+        return json.dumps({"error": "internal_error", "detail": str(exc)})
+
+
+_SAFE_AREA_RE = re.compile(r'^[A-Za-z0-9_-]+$')
+
+
+@mcp.tool()
+async def list_ha_area_entities(area: str) -> str:
+    """Return allowed entities in a Home Assistant area as a JSON array of {entity_id, state} objects.
+
+    *area* must be an area ID (use ``list_ha_areas`` to discover IDs).
+    Only entities permitted by the allowlist (read or read_write) are returned.
+    Accepts alphanumeric characters, hyphens, and underscores only.
+    """
+    try:
+        if not _SAFE_AREA_RE.match(area):
+            return json.dumps({"error": "invalid_area", "detail": "area must match [A-Za-z0-9_-]+"})
+        text = await _get_client()._render_template(
+            f"{{{{ area_entities('{area}') | list | tojson }}}}"
+        )
+        entity_ids: list[str] = json.loads(text)
+        al = _get_allowlist()
+        result = []
+        for eid in entity_ids:
+            try:
+                check_entity_readable(al, eid)
+                result.append({"entity_id": eid})
+            except NotAllowedError:
+                pass
+        return json.dumps(result)
+    except json.JSONDecodeError as exc:
+        return json.dumps({"error": "invalid_response", "detail": str(exc)})
     except HAError as exc:
         return json.dumps({"error": "ha_error", "detail": str(exc)})
     except Exception as exc:

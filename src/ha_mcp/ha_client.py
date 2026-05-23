@@ -53,17 +53,19 @@ class HAClient:
         self._raise_for_status(response)
         return response.json()
 
-    async def call_service(self, domain: str, service: str, data: dict) -> object:
+    async def call_service(self, domain: str, service: str, data: dict, return_response: bool = False) -> object:
         """Call a Home Assistant service and return the response payload.
 
-        Posts *data* to /api/services/{domain}/{service}?return_response=true.
-        The ``return_response`` param is always sent so response-capable services
-        (e.g. ``weather.get_forecasts``) return their data instead of a 400.
+        Posts *data* to /api/services/{domain}/{service}. When *return_response*
+        is True, appends ``?return_response=true`` so HA returns service response
+        data — only set this for services that support responses (e.g.
+        ``weather.get_forecasts``); HA returns 400 for services that don't.
         Raises HAError on any non-2xx response.
         """
         url = f"{self._base_url}/api/services/{domain}/{service}"
+        params = {"return_response": "true"} if return_response else {}
         async with httpx.AsyncClient() as client:
-            response = await client.post(url, headers=self._headers, json=data, params={"return_response": "true"})
+            response = await client.post(url, headers=self._headers, json=data, params=params)
         self._raise_for_status(response)
         return response.json()
 
@@ -77,6 +79,25 @@ class HAClient:
             response = await client.get(url, headers=self._headers)
         self._raise_for_status(response)
         return response.json()
+
+    async def _render_template(self, template: str) -> str:
+        """Render a Jinja2 template via the Home Assistant /api/template endpoint.
+
+        Returns the rendered string. Raises HAError on any non-2xx response or
+        if HA returns a template render error in the response body.
+
+        **Do not expose this method directly as an MCP tool** — callers must
+        validate any user-supplied values interpolated into the template to
+        prevent Jinja2 injection.
+        """
+        url = f"{self._base_url}/api/template"
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.post(url, headers=self._headers, json={"template": template})
+        self._raise_for_status(response)
+        text = response.text
+        if text.startswith("Template render error"):
+            raise HAError(200, f"template error: {text}")
+        return text
 
     async def get_all_services(self) -> list[dict]:
         """Return service descriptors for every domain in Home Assistant.

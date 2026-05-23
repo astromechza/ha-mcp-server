@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.4] - 2026-05-24
+
+### Added
+
+- `list_ha_areas()` — returns all HA areas as `[{area_id, name, floor_id, floor_name}]` via `/api/template`; floor fields are null for unassigned areas; no allowlist filtering (area topology is metadata)
+- `list_ha_area_entities(area)` — returns allowlisted entities in an area; area ID validated against `[A-Za-z0-9_-]+` to prevent template injection
+- `call_ha_service` now accepts `return_response` boolean (default `false`) — set `true` only for services that return data (e.g. `weather.get_forecasts`); HA returns 400 if set for non-response services
+
+### Fixed
+
+- `call_ha_service` no longer sends `?return_response=true` unconditionally — this caused HA to return 400 for all non-response services (e.g. `light.turn_off`, `climate.set_temperature`)
+
+### Security
+
+- `_render_template` is private on `HAClient` with an explicit warning against direct MCP exposure
+- Template error responses (HTTP 200 with `"Template render error: ..."` body) now raised as `HAError` instead of silently returning unparseable text
+- 10 s timeout on template requests
+
 ## [0.3.3] - 2026-05-23
 
 ### Fixed
