@@ -81,7 +81,7 @@ async def call_ha_service(domain: str, service: str, service_data: str = "{}") -
         raw_entity_id = data.get("entity_id")
         if raw_entity_id is not None:
             targets = (
-                [raw_entity_id] if isinstance(raw_entity_id, str) else list(raw_entity_id)
+                [raw_entity_id] if isinstance(raw_entity_id, str) else [str(t) for t in raw_entity_id]
             )
             for target in targets:
                 check_entity_writable(_get_allowlist(), target)
