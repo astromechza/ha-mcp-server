@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1] - 2026-05-23
+
+### Added
+
+- `list_ha_entities(domain?)` — queries HA `/api/states`, returns `[{entity_id, state}]` filtered to allowlist
+- `list_ha_services(domain?)` — queries HA `/api/services`, returns `[{domain, service}]` filtered to allowlist
+- Both tools accept optional `domain` parameter to restrict results (e.g. `"light"`)
+
 ## [0.3.0] - 2026-05-21
 
 ### Changed

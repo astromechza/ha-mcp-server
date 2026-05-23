@@ -75,3 +75,15 @@ class HAClient:
             response = await client.get(url, headers=self._headers)
         self._raise_for_status(response)
         return response.json()
+
+    async def get_all_services(self) -> list[dict]:
+        """Return service descriptors for every domain in Home Assistant.
+
+        Each element has ``domain`` (str) and ``services`` (dict mapping service
+        name to its descriptor). Raises HAError on any non-2xx response.
+        """
+        url = f"{self._base_url}/api/services"
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, headers=self._headers)
+        self._raise_for_status(response)
+        return response.json()

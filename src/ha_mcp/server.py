@@ -116,6 +116,64 @@ async def list_allowed_services() -> str:
         return json.dumps({"error": "internal_error", "detail": str(exc)})
 
 
+@mcp.tool()
+async def list_ha_entities(domain: str = "") -> str:
+    """Return allowed HA entities as a JSON array of {entity_id, state} objects.
+
+    Calls Home Assistant /api/states, filters to entities permitted by the
+    allowlist (read or read_write), and optionally restricts to a single domain
+    (e.g. ``"light"``, ``"climate"``). Returns all allowed entities if domain
+    is omitted.
+    """
+    try:
+        states = await _get_client().get_all_states()
+        al = _get_allowlist()
+        result = []
+        for s in states:
+            eid = s["entity_id"]
+            if domain and not eid.startswith(f"{domain}."):
+                continue
+            try:
+                check_entity_readable(al, eid)
+                result.append({"entity_id": eid, "state": s["state"]})
+            except NotAllowedError:
+                pass
+        return json.dumps(result)
+    except HAError as exc:
+        return json.dumps({"error": "ha_error", "detail": str(exc)})
+    except Exception as exc:
+        return json.dumps({"error": "internal_error", "detail": str(exc)})
+
+
+@mcp.tool()
+async def list_ha_services(domain: str = "") -> str:
+    """Return allowed HA services as a JSON array of {domain, service} objects.
+
+    Calls Home Assistant /api/services, filters to services permitted by the
+    allowlist, and optionally restricts to a single domain (e.g. ``"light"``).
+    Returns all allowed services if domain is omitted.
+    """
+    try:
+        raw = await _get_client().get_all_services()
+        al = _get_allowlist()
+        result = []
+        for entry in raw:
+            d = entry["domain"]
+            if domain and d != domain:
+                continue
+            for svc in entry.get("services", {}):
+                try:
+                    check_service(al, d, svc)
+                    result.append({"domain": d, "service": svc})
+                except NotAllowedError:
+                    pass
+        return json.dumps(result)
+    except HAError as exc:
+        return json.dumps({"error": "ha_error", "detail": str(exc)})
+    except Exception as exc:
+        return json.dumps({"error": "internal_error", "detail": str(exc)})
+
+
 def main() -> None:
     """Start the MCP server (blocking)."""
     mcp.run()
