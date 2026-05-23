@@ -7,7 +7,14 @@ import os
 
 from fastmcp import FastMCP
 
-from .allowlist import AllowList, NotAllowedError, check_entity_readable, check_service, load_allowlist
+from .allowlist import (
+    AllowList,
+    NotAllowedError,
+    check_entity_readable,
+    check_entity_writable,
+    check_service,
+    load_allowlist,
+)
 from .ha_client import HAClient, HAError
 
 mcp = FastMCP("ha-mcp")
@@ -43,8 +50,8 @@ def _get_allowlist() -> AllowList:
 async def get_entity_state(entity_id: str) -> str:
     """Return the current state of a Home Assistant entity as a JSON string.
 
-    *entity_id* must appear in the allowlist (e.g. ``light.living_room``).
-    Returns an error string instead of raising on failure.
+    *entity_id* must appear in the allowlist under ``entities.read`` or
+    ``entities.read_write``. Returns an error string instead of raising on failure.
     """
     try:
         check_entity_readable(_get_allowlist(), entity_id)
@@ -62,17 +69,22 @@ async def get_entity_state(entity_id: str) -> str:
 async def call_ha_service(domain: str, service: str, service_data: str = "{}") -> str:
     """Call a Home Assistant service and return the response as a JSON string.
 
-    *domain* and *service* together must form an entry on the allowlist
-    (e.g. domain ``light``, service ``turn_on`` → allowlist entry ``light.turn_on``).
-
-    *service_data* is a JSON-encoded object whose keys are passed to the service
-    (e.g. ``{"entity_id": "light.living_room", "brightness": 128}``).
+    *domain* and *service* together must form an entry on the allowlist.
+    If *service_data* contains an ``entity_id`` key (string or list), each
+    entity must appear under ``entities.read_write`` in the allowlist.
 
     Returns an error string instead of raising on failure.
     """
     try:
         check_service(_get_allowlist(), domain, service)
         data: dict = json.loads(service_data)
+        raw_entity_id = data.get("entity_id")
+        if raw_entity_id is not None:
+            targets = (
+                [raw_entity_id] if isinstance(raw_entity_id, str) else list(raw_entity_id)
+            )
+            for target in targets:
+                check_entity_writable(_get_allowlist(), target)
         result = await _get_client().call_service(domain, service, data)
         return json.dumps(result)
     except json.JSONDecodeError as exc:
@@ -87,10 +99,10 @@ async def call_ha_service(domain: str, service: str, service_data: str = "{}") -
 
 @mcp.tool()
 async def list_allowed_entities() -> str:
-    """Return a JSON array of every entity ID currently on the allowlist."""
+    """Return a JSON object with 'read' and 'read_write' arrays of entity patterns."""
     try:
         al = _get_allowlist()
-        return json.dumps(al.read_entities + al.read_write_entities)
+        return json.dumps({"read": al.read_entities, "read_write": al.read_write_entities})
     except Exception as exc:
         return json.dumps({"error": "internal_error", "detail": str(exc)})
 
