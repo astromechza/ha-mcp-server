@@ -82,33 +82,37 @@ In your MCP config (e.g. `~/.claude/claude_desktop_config.json`):
 
 ## Allowlist format
 
+Entities are split into two permission tiers:
+
+- **`read`** — allowed for `get_entity_state` only (sensors, weather, read-only state)
+- **`read_write`** — allowed for both `get_entity_state` and as targets in `call_ha_service`
+
 ```yaml
 entities:
-  - light.living_room
-  - switch.kitchen_fan
+  read:
+    - weather.forecast_home
+    - sensor.*
+  read_write:
+    - light.*
+    - climate.living_room
 
 services:
   - light.turn_on
   - light.turn_off
-  - switch.toggle
+  - climate.set_temperature
 ```
 
 Service identifiers use the format `{domain}.{service}`.
 
 ### Wildcards
 
-`fnmatch`-style wildcards are supported in both `entities` and `services`. `*` matches any sequence of characters; `?` matches a single character.
-
-```yaml
-entities:
-  - light.*          # all light entities
-  - sensor.temp_*    # entities starting with "sensor.temp_"
-
-services:
-  - light.*          # all light services
-```
+`fnmatch`-style wildcards are supported in all sections. `*` matches any sequence of characters; `?` matches a single character.
 
 Exact entries and wildcard patterns can be mixed in the same list.
+
+### Service entity targets
+
+When `call_ha_service` is called with an `entity_id` in `service_data` (string or list), each entity is checked against the `read_write` list. Entities in `read` cannot be service targets.
 
 ## Security notes
 

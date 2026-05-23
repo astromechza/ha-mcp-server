@@ -1,29 +1,25 @@
 # Home Assistant MCP – allowlist configuration
 #
-# List every entity ID and service the MCP server is permitted to access.
-# Any request for an entity or service not listed here is rejected with an
-# error before it reaches Home Assistant.
+# Entities are split into two permission tiers:
+#
+#   read       – get_entity_state only (sensors, weather, read-only state)
+#   read_write – get_entity_state AND can be targeted in call_ha_service
+#
+# fnmatch-style wildcards are supported: * matches any sequence of characters,
+# ? matches a single character.
 #
 # Copy this file to allowlist.yaml (or the path set in HA_ALLOWLIST) and
 # edit it to match your Home Assistant setup.
-#
-# fnmatch-style wildcards are supported: * matches any sequence of characters,
-# ? matches a single character. Wildcards work in both entities and services.
-# Examples:
-#   light.*          – all light entities
-#   light.bedroom*   – all entities starting with "light.bedroom"
-#   switch.*         – all switches
 
 entities:
-  - light.living_room
-  - light.kitchen
-  - switch.kitchen_fan
-  - climate.bedroom
-  - sensor.outdoor_temperature
-  - binary_sensor.front_door
-  # Wildcard examples (uncomment to use):
-  # - light.*
-  # - sensor.temperature_*
+  read:
+    - weather.forecast_home
+    - sun.sun
+    - sensor.*
+  read_write:
+    - light.*
+    - switch.*
+    - climate.living_room
 
 services:
   - light.turn_on
@@ -34,6 +30,3 @@ services:
   - switch.toggle
   - climate.set_temperature
   - climate.set_hvac_mode
-  # Wildcard examples (uncomment to use):
-  # - light.*
-  # - switch.*

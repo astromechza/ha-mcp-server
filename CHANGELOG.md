@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0] - 2026-05-21
+
+### Changed
+
+- Entity allowlist now requires `read` / `read_write` sub-keys under `entities` — flat list format removed (no backward compat)
+- `read` entities: `get_entity_state` only
+- `read_write` entities: `get_entity_state` + allowed as `entity_id` targets in `call_ha_service`
+- `list_allowed_entities` now returns `{"read": [...], "read_write": [...]}` instead of a flat array
+
 ## [0.2.0] - 2026-05-20
 
 ### Added
